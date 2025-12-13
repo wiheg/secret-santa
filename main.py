@@ -14,26 +14,18 @@ from tokens import *
 from the_list import THE_LIST
 import users
 
-# Загружаем help-текст из файла при старте
 HELP_TEXT = ""
 try:
     with open("help.md", "r", encoding="utf-8") as f:
         HELP_TEXT = f.read()
-except FileNotFoundError:
-    HELP_TEXT = "❌ Файл справки не найден"
-    logging.error("Файл help.md не найден")
 except Exception as e:
     HELP_TEXT = "❌ Ошибка загрузки справки"
     logging.error(f"Ошибка загрузки help: {e}")
 
-# Загружаем start-текст из файла при старте
 START_TEXT = ""
 try:
     with open("start.md", "r", encoding="utf-8") as f:
         START_TEXT = f.read()
-except FileNotFoundError:
-    START_TEXT = "❌ Файл справки не найден"
-    logging.error("Файл start.md не найден")
 except Exception as e:
     START_TEXT = "❌ Ошибка загрузки справки"
     logging.error(f"Ошибка загрузки start: {e}")
@@ -74,13 +66,9 @@ async def send_help(message: types.Message):
 @dp.message(Command("logs"))
 async def send_logs(message: types.Message):
     if message.from_user.id != OWNER_ID:
-        await message.answer("У вас нет доступа 😘")
+        await message.answer("У вас нет доступа")
         return
     await bot.send_document(message.chat.id, FSInputFile("bot.log"))
-
-
-    logs_text = await read_logs()
-    await message.answer(f"<pre>{logs_text}</pre>", parse_mode="HTML")
 
 
 @dp.message(Command("register"))
@@ -109,8 +97,7 @@ async def unregister(message: types.Message):
 
 @dp.message(Command("start"))
 async def start(message: types.Message):
-    await message.answer(
-        "Привет, я бот группы БПИ256, провожу тайного санту\nСейчас регистрируемся /register, через некоторое время проведётся шаффл участников")
+    await message.answer(START_TEXT, parse_mode="Markdown")
 
 
 @dp.message(Command("new_year"))
@@ -157,13 +144,15 @@ async def my_wishlist(message: types.Message, state: FSMContext):
 async def get_my_wishlist(message: types.Message, state: FSMContext):
     user = users.get_user(message.from_user.id)
     if not user:
-        await message.answer("Вы еще не зарегистрировались 😰 /register")
+        await message.answer("Вы еще не зарегистрировались /register")
         return
-    await message.answer(f"Вот ваш виш лист: {user["wishlist"]}")
+    await message.answer(f"Ваш вишлист:\n{user["wishlist"]}")
+
 
 @dp.message(Command("cookie"))
 async def cookie(message: types.Message, state: FSMContext):
     await message.answer(f"{random.choice(THE_LIST)}")
+
 
 @dp.message(Command("check_wishlist"))
 async def check_wishlist(message: types.Message):
