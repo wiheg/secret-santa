@@ -30,6 +30,13 @@ except Exception as e:
     START_TEXT = "❌ Ошибка загрузки справки"
     logging.error(f"Ошибка загрузки start: {e}")
 
+COMMANDS = []
+try:
+    with open("commands.txt", "r", encoding="utf-8") as f:
+        COMMANDS = [line.split("-") for line in f.readlines()]
+except Exception as e:
+    logging.error(f"Ошибка загрузки commands: {e}")
+
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
@@ -194,6 +201,10 @@ async def send_info(message: types.Message, state: FSMContext):
 
 
 async def main():
+    await bot.set_my_commands([
+        types.BotCommand(command=cmd[0], description=cmd[1]) for cmd in COMMANDS
+    ])
+
     await dp.start_polling(bot)
 
 
