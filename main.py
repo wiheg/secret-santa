@@ -8,9 +8,35 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters.command import Command
+from aiogram.types import InputFile, FSInputFile
 
 from tokens import *
+from the_list import THE_LIST
 import users
+
+# Загружаем help-текст из файла при старте
+HELP_TEXT = ""
+try:
+    with open("help.md", "r", encoding="utf-8") as f:
+        HELP_TEXT = f.read()
+except FileNotFoundError:
+    HELP_TEXT = "❌ Файл справки не найден"
+    logging.error("Файл help.md не найден")
+except Exception as e:
+    HELP_TEXT = "❌ Ошибка загрузки справки"
+    logging.error(f"Ошибка загрузки help: {e}")
+
+# Загружаем start-текст из файла при старте
+START_TEXT = ""
+try:
+    with open("start.md", "r", encoding="utf-8") as f:
+        START_TEXT = f.read()
+except FileNotFoundError:
+    START_TEXT = "❌ Файл справки не найден"
+    logging.error("Файл start.md не найден")
+except Exception as e:
+    START_TEXT = "❌ Ошибка загрузки справки"
+    logging.error(f"Ошибка загрузки start: {e}")
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -29,6 +55,7 @@ logger = logging.getLogger(__name__)
 
 class RegistrationStates(StatesGroup):
     waiting_for_wishlist = State()
+    waiting_for_info = State()
 
 
 async def read_logs():
@@ -39,11 +66,18 @@ async def read_logs():
         return f"Ошибка чтения логов: {e}"
 
 
+@dp.message(Command("help"))
+async def send_help(message: types.Message):
+    await message.answer(HELP_TEXT, parse_mode="Markdown")
+
+
 @dp.message(Command("logs"))
 async def send_logs(message: types.Message):
     if message.from_user.id != OWNER_ID:
-        await message.answer("У вас нет доступа")
+        await message.answer("У вас нет доступа 😘")
         return
+    await bot.send_document(message.chat.id, FSInputFile("bot.log"))
+
 
     logs_text = await read_logs()
     await message.answer(f"<pre>{logs_text}</pre>", parse_mode="HTML")
@@ -119,6 +153,18 @@ async def my_wishlist(message: types.Message, state: FSMContext):
     await state.set_state(RegistrationStates.waiting_for_wishlist)
 
 
+@dp.message(Command("get_my_wishlist"))
+async def get_my_wishlist(message: types.Message, state: FSMContext):
+    user = users.get_user(message.from_user.id)
+    if not user:
+        await message.answer("Вы еще не зарегистрировались 😰 /register")
+        return
+    await message.answer(f"Вот ваш виш лист: {user["wishlist"]}")
+
+@dp.message(Command("cookie"))
+async def cookie(message: types.Message, state: FSMContext):
+    await message.answer(f"{random.choice(THE_LIST)}")
+
 @dp.message(Command("check_wishlist"))
 async def check_wishlist(message: types.Message):
     user = users.get_user(message.from_user.id)
@@ -135,7 +181,7 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
         await message.answer("Нет активных процессов для отмены")
         return
     await state.clear()
-    await message.answer("Изменение вишлиста отменено")
+    await message.answer("Изменение отменено")
 
 
 @dp.message(RegistrationStates.waiting_for_wishlist)
@@ -145,6 +191,17 @@ async def my_wishlist_state(message: types.Message, state: FSMContext):
     else:
         await message.answer("Ошибка сохранения вишлиста, попробуйте заново /my_wishlist")
     await state.clear()
+
+
+@dp.message(RegistrationStates.waiting_for_info)
+async def send_info(message: types.Message, state: FSMContext):
+    try:
+        for user in users.load_users().keys():
+            await bot.send_message(int(user), message.text)
+        await message.answer("Успешная рассылка")
+    except Exception as e:
+        logging.error(e)
+        await message.answer("Что-то пошло не так /logs")
 
 
 async def main():
